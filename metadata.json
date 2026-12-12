@@ -1,0 +1,6 @@
+{
+  "name": "오늘 뭐 먹지 — 점심·저녁 메뉴 룰렛",
+  "description": "점심과 저녁 메뉴를 고민할 때 원형 룰렛을 돌려 오늘의 한 끼를 추천받는 한국어 메뉴 판돌리기 웹 앱입니다.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

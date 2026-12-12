@@ -1,0 +1,3323 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>오늘 뭐 먹지 — 점심·저녁 메뉴 룰렛</title>
+    <meta
+      name="description"
+      content="점심 모드와 저녁 모드를 전환하고 메뉴 태그 필터, 연속 당첨 제외, 오늘의 추천 기록까지 한눈에 관리하는 한국어 메뉴 룰렛 웹 앱입니다."
+    />
+    <meta property="og:title" content="오늘 뭐 먹지 — 점심·저녁 메뉴 룰렛" />
+    <meta
+      property="og:description"
+      content="점심 모드와 저녁 모드를 전환하고 메뉴 태그 필터, 연속 당첨 제외, 오늘의 추천 기록까지 한눈에 관리하는 한국어 메뉴 룰렛 웹 앱입니다."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root,
+      body[data-mode="lunch"] {
+        --bg-canvas: #f6f6f2;
+        --bg-surface: #ffffff;
+        --bg-subtle: #efeee8;
+        --bg-hover: #e7e5dd;
+        --border-hairline: #e3e1d9;
+        --border-strong: #ccc9bf;
+        --ink-primary: #18181b;
+        --ink-secondary: #52525b;
+        --ink-muted: #71717a;
+        --accent: #d9381e;
+        --accent-hover: #bf2e16;
+        --accent-active: #a32512;
+        --accent-ink: #ffffff;
+        --accent-tint: #fdf0ed;
+        --btn-secondary-bg: #18181b;
+        --btn-secondary-hover: #2e2e35;
+        --btn-secondary-ink: #ffffff;
+        --btn-disabled-bg: #52525b;
+        --btn-disabled-ink: #ffffff;
+        --hub-bg: #ffffff;
+        --hub-border: #222226;
+        --hub-ink: #18181b;
+        --switch-track: #d4d1c8;
+        --switch-thumb: #ffffff;
+        --radius-card: 24px;
+        --radius-control: 14px;
+        --radius-sm: 10px;
+        --font-display: "Hahmlet", "Apple SD Gothic Neo", "Malgun Gothic", serif;
+        --font-body: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        --ease-out-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      body[data-mode="dinner"] {
+        --bg-canvas: #11141b;
+        --bg-surface: #191e28;
+        --bg-subtle: #222937;
+        --bg-hover: #2b3344;
+        --border-hairline: #2a3140;
+        --border-strong: #3d465a;
+        --ink-primary: #f5f6f8;
+        --ink-secondary: #c0c7d6;
+        --ink-muted: #8f99ad;
+        --accent: #e59a28;
+        --accent-hover: #f0aa3e;
+        --accent-active: #cc851b;
+        --accent-ink: #14161c;
+        --accent-tint: rgba(229, 154, 40, 0.16);
+        --btn-secondary-bg: #f3f4f6;
+        --btn-secondary-hover: #e2e4e9;
+        --btn-secondary-ink: #14161c;
+        --btn-disabled-bg: #323a4a;
+        --btn-disabled-ink: #9ca5b7;
+        --hub-bg: #1e2430;
+        --hub-border: #0b0d12;
+        --hub-ink: #f5f6f8;
+        --switch-track: #3a4356;
+        --switch-thumb: #f5f6f8;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg-canvas);
+        color: var(--ink-primary);
+        font-family: var(--font-body);
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        min-height: 100%;
+        transition: background-color 220ms var(--ease-out-snappy),
+          color 220ms var(--ease-out-snappy);
+      }
+
+      body[data-mode="dinner"] {
+        letter-spacing: 0.005em;
+      }
+
+      button,
+      input {
+        font-family: inherit;
+        color: inherit;
+      }
+
+      button {
+        cursor: pointer;
+        border: none;
+        background: none;
+        padding: 0;
+      }
+
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* Confetti Layer */
+      #confetti-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 50;
+      }
+
+      /* Top Header — clean 3-zone single-row bar */
+      .site-header {
+        background-color: var(--bg-surface);
+        border-bottom: 1px solid var(--border-hairline);
+        transition: background-color 220ms var(--ease-out-snappy),
+          border-color 220ms var(--ease-out-snappy);
+      }
+
+      .header-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 0 24px;
+        height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .brand {
+        font-family: var(--font-display);
+        font-size: 1.2rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: var(--ink-primary);
+        white-space: nowrap;
+        flex-shrink: 0;
+        text-decoration: none;
+      }
+
+      /* Lunch / Dinner Mode Segmented Tabs */
+      .mode-switcher {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px;
+        background-color: var(--bg-subtle);
+        border: 1px solid var(--border-hairline);
+        border-radius: 14px;
+        transition: background-color 200ms var(--ease-out-snappy),
+          border-color 200ms var(--ease-out-snappy);
+      }
+
+      .mode-tab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 38px;
+        padding: 0 16px;
+        border-radius: 10px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 160ms var(--ease-out-snappy),
+          color 160ms var(--ease-out-snappy),
+          transform 130ms var(--ease-out-snappy);
+      }
+
+      .mode-tab svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
+
+      .mode-tab:hover:not(:disabled) {
+        color: var(--ink-primary);
+      }
+
+      .mode-tab[aria-selected="true"] {
+        background-color: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+      }
+
+      .mode-tab:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .icon-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-hairline);
+        background-color: var(--bg-surface);
+        color: var(--ink-secondary);
+        font-size: 0.85rem;
+        font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms var(--ease-out-snappy),
+          border-color 150ms var(--ease-out-snappy),
+          color 150ms var(--ease-out-snappy);
+      }
+
+      .icon-toggle:hover {
+        background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+        color: var(--ink-primary);
+      }
+
+      .icon-toggle svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+      }
+
+      /* Main Layout */
+      .app-main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 28px 24px 48px;
+      }
+
+      .page-intro {
+        margin-bottom: 24px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .intro-heading-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .mode-kicker {
+        margin: 0;
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .mode-kicker-sub {
+        font-weight: 500;
+        color: var(--ink-secondary);
+      }
+
+      .page-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: clamp(1.55rem, 2.6vw, 2.1rem);
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: var(--ink-primary);
+        text-wrap: balance;
+      }
+
+      .page-meta {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--ink-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Desktop 2-Column Grid */
+      .workspace-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+        gap: 24px;
+        align-items: start;
+      }
+
+      .card {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-card);
+        padding: 28px;
+        transition: background-color 220ms var(--ease-out-snappy),
+          border-color 220ms var(--ease-out-snappy);
+      }
+
+      .right-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      /* Left Column: Roulette Wheel Card */
+      .wheel-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .card-head {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .card-title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: var(--ink-primary);
+      }
+
+      .meta-inline {
+        font-size: 0.84rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      /* Tag Filter Bar above Wheel */
+      .tag-filter-bar {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding-bottom: 16px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .filter-btn {
+        min-height: 36px;
+        padding: 0 11px;
+        border-radius: 9px;
+        border: 1px solid var(--border-hairline);
+        background-color: var(--bg-subtle);
+        color: var(--ink-secondary);
+        font-size: 0.82rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 140ms var(--ease-out-snappy),
+          border-color 140ms var(--ease-out-snappy),
+          color 140ms var(--ease-out-snappy);
+      }
+
+      .filter-btn:hover:not(:disabled) {
+        background-color: var(--bg-hover);
+        color: var(--ink-primary);
+      }
+
+      .filter-btn[aria-pressed="true"] {
+        background-color: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+      }
+
+      .filter-btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .wheel-stage {
+        position: relative;
+        width: 100%;
+        max-width: 420px;
+        aspect-ratio: 1 / 1;
+        margin: 8px auto 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* Empty/Insufficient Filtered Wheel Overlay */
+      .wheel-empty-notice {
+        position: absolute;
+        inset: 14%;
+        border-radius: 50%;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-strong);
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 20px;
+        z-index: 11;
+        gap: 10px;
+      }
+
+      .wheel-empty-notice.is-visible {
+        display: flex;
+      }
+
+      .wheel-empty-text {
+        margin: 0;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--ink-primary);
+        word-break: keep-all;
+      }
+
+      .wheel-empty-sub {
+        margin: 0;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+        word-break: keep-all;
+      }
+
+      /* 12 o'clock Pointer */
+      .wheel-pointer {
+        position: absolute;
+        top: -12px;
+        left: 50%;
+        transform: translateX(-50%) rotate(0deg);
+        transform-origin: 50% 10px;
+        z-index: 12;
+        width: 38px;
+        height: 48px;
+        filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.28));
+        transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
+        pointer-events: none;
+      }
+
+      .wheel-pointer.tick {
+        transform: translateX(-50%) rotate(-17deg);
+      }
+
+      #roulette-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+      }
+
+      /* Tactile Center Hub Button */
+      .wheel-hub {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background-color: var(--hub-bg);
+        border: 5px solid var(--hub-border);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-display);
+        font-size: 0.9rem;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        color: var(--hub-ink);
+        z-index: 10;
+        transition: transform 140ms var(--ease-out-snappy),
+          background-color 140ms var(--ease-out-snappy),
+          color 140ms var(--ease-out-snappy),
+          border-color 200ms var(--ease-out-snappy);
+      }
+
+      .wheel-hub:hover:not(:disabled) {
+        background-color: var(--accent);
+        color: var(--accent-ink);
+        transform: translate(-50%, -50%) scale(1.05);
+      }
+
+      .wheel-hub:active:not(:disabled) {
+        transform: translate(-50%, -50%) scale(0.96);
+      }
+
+      .wheel-hub:disabled {
+        cursor: not-allowed;
+        opacity: 0.72;
+      }
+
+      /* Exclude Last Winner Toggle + Spin Controls */
+      .spin-controls {
+        width: 100%;
+        max-width: 420px;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+      }
+
+      .exclude-toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background-color: var(--bg-subtle);
+        border: 1px solid var(--border-hairline);
+      }
+
+      .exclude-toggle-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+
+      .exclude-toggle-title {
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--ink-primary);
+      }
+
+      .exclude-toggle-sub {
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .switch-btn {
+        position: relative;
+        width: 48px;
+        height: 28px;
+        min-width: 48px;
+        border-radius: 999px;
+        background-color: var(--switch-track);
+        transition: background-color 160ms var(--ease-out-snappy);
+        flex-shrink: 0;
+      }
+
+      .switch-btn[aria-checked="true"] {
+        background-color: var(--accent);
+      }
+
+      .switch-thumb {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background-color: var(--switch-thumb);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        transition: transform 160ms var(--ease-out-snappy);
+      }
+
+      .switch-btn[aria-checked="true"] .switch-thumb {
+        transform: translateX(20px);
+      }
+
+      .switch-btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .btn-spin {
+        width: 100%;
+        min-height: 56px;
+        padding: 14px 28px;
+        border-radius: var(--radius-control);
+        background-color: var(--accent);
+        color: var(--accent-ink);
+        font-size: 1.08rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease-out-snappy),
+          color 150ms var(--ease-out-snappy),
+          transform 130ms var(--ease-out-snappy);
+      }
+
+      .btn-spin:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+      }
+
+      .btn-spin:active:not(:disabled) {
+        background-color: var(--accent-active);
+        transform: scale(0.985);
+      }
+
+      .btn-spin:disabled {
+        background-color: var(--btn-disabled-bg);
+        color: var(--btn-disabled-ink);
+        cursor: not-allowed;
+      }
+
+      .btn-spin svg {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+      }
+
+      .btn-spin.spinning svg {
+        animation: spin-icon 0.9s linear infinite;
+      }
+
+      @keyframes spin-icon {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .shortcut-hint {
+        margin: 0;
+        text-align: center;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+      }
+
+      /* Right Top Card: Prominent Result Card */
+      .result-card {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .result-card.has-winner {
+        border-color: var(--border-strong);
+      }
+
+      .result-kicker {
+        margin: 0 0 10px;
+        font-size: 0.86rem;
+        font-weight: 500;
+        color: var(--ink-muted);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .result-mode-emphasis {
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .result-body {
+        min-height: 132px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .result-menu-name {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: clamp(2.2rem, 4vw, 3.15rem);
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: -0.03em;
+        color: var(--ink-primary);
+        text-wrap: balance;
+        word-break: keep-all;
+      }
+
+      .result-menu-name.is-idle {
+        font-size: clamp(1.4rem, 2.3vw, 1.8rem);
+        font-weight: 700;
+        color: var(--ink-secondary);
+      }
+
+      .result-menu-name.is-spinning {
+        color: var(--ink-secondary);
+        opacity: 0.8;
+      }
+
+      .result-menu-name.pop-in {
+        animation: winner-pop 340ms var(--ease-out-snappy) both;
+      }
+
+      @keyframes winner-pop {
+        0% {
+          opacity: 0;
+          transform: translateY(10px) scale(0.96);
+        }
+        100% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .result-tags-line {
+        margin: 8px 0 0;
+        font-size: 0.84rem;
+        color: var(--ink-muted);
+        font-weight: 500;
+      }
+
+      .result-desc {
+        margin: 10px 0 0;
+        font-size: 0.95rem;
+        color: var(--ink-secondary);
+        line-height: 1.6;
+        word-break: keep-all;
+      }
+
+      .result-divider {
+        height: 1px;
+        background-color: var(--border-hairline);
+        margin: 20px 0 16px;
+      }
+
+      .result-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .btn-secondary {
+        min-height: 44px;
+        padding: 10px 18px;
+        border-radius: var(--radius-sm);
+        background-color: var(--btn-secondary-bg);
+        color: var(--btn-secondary-ink);
+        font-size: 0.9rem;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms var(--ease-out-snappy),
+          transform 130ms var(--ease-out-snappy);
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background-color: var(--btn-secondary-hover);
+      }
+
+      .btn-secondary:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+
+      .btn-outline {
+        min-height: 44px;
+        padding: 10px 16px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-strong);
+        background-color: var(--bg-surface);
+        color: var(--ink-primary);
+        font-size: 0.9rem;
+        font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms var(--ease-out-snappy),
+          border-color 150ms var(--ease-out-snappy);
+      }
+
+      .btn-outline:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        border-color: var(--ink-secondary);
+      }
+
+      .btn-secondary:disabled,
+      .btn-outline:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      /* Right Bottom Card: Menu Management Panel */
+      .panel-head-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border-hairline);
+        margin-bottom: 16px;
+      }
+
+      .preset-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+      }
+
+      .preset-btn {
+        min-height: 36px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border-hairline);
+        background-color: var(--bg-surface);
+        color: var(--ink-secondary);
+        font-size: 0.84rem;
+        font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms var(--ease-out-snappy),
+          border-color 150ms var(--ease-out-snappy),
+          color 150ms var(--ease-out-snappy);
+      }
+
+      .preset-btn:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        color: var(--ink-primary);
+      }
+
+      .preset-btn[aria-pressed="true"] {
+        background-color: var(--accent-tint);
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      /* Add Menu Form + New Menu Tag Selector */
+      .add-form {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .add-input {
+        flex: 1;
+        min-width: 0;
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-strong);
+        background-color: var(--bg-surface);
+        font-size: 0.94rem;
+        color: var(--ink-primary);
+        transition: border-color 150ms var(--ease-out-snappy),
+          background-color 150ms var(--ease-out-snappy);
+      }
+
+      .add-input::placeholder {
+        color: var(--ink-muted);
+      }
+
+      .add-input:focus {
+        border-color: var(--accent);
+      }
+
+      .btn-add {
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: var(--radius-sm);
+        background-color: var(--btn-secondary-bg);
+        color: var(--btn-secondary-ink);
+        font-size: 0.9rem;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms var(--ease-out-snappy);
+      }
+
+      .btn-add:hover:not(:disabled) {
+        background-color: var(--btn-secondary-hover);
+      }
+
+      .btn-add:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .new-tag-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+
+      .new-tag-caption {
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+        margin-right: 2px;
+        white-space: nowrap;
+      }
+
+      .tag-toggle-btn {
+        min-height: 30px;
+        padding: 0 9px;
+        border-radius: 7px;
+        border: 1px solid var(--border-hairline);
+        background-color: var(--bg-subtle);
+        color: var(--ink-secondary);
+        font-size: 0.78rem;
+        font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 130ms var(--ease-out-snappy),
+          border-color 130ms var(--ease-out-snappy),
+          color 130ms var(--ease-out-snappy);
+      }
+
+      .tag-toggle-btn:hover:not(:disabled) {
+        border-color: var(--border-strong);
+        color: var(--ink-primary);
+      }
+
+      .tag-toggle-btn[aria-pressed="true"] {
+        background-color: var(--accent-tint);
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .form-feedback {
+        min-height: 20px;
+        margin: 0 0 8px;
+        font-size: 0.82rem;
+        color: var(--accent);
+      }
+
+      .form-feedback.is-info {
+        color: var(--ink-secondary);
+      }
+
+      .manage-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 0 12px;
+        border-top: 1px solid var(--border-hairline);
+        border-bottom: 1px solid var(--border-hairline);
+        margin-bottom: 4px;
+        flex-wrap: wrap;
+      }
+
+      .manage-rule-note {
+        margin: 0;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .manage-rule-note.is-warning {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .btn-reset-menus {
+        min-height: 36px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background-color: var(--bg-surface);
+        color: var(--ink-primary);
+        font-size: 0.82rem;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms var(--ease-out-snappy),
+          border-color 150ms var(--ease-out-snappy);
+      }
+
+      .btn-reset-menus:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        border-color: var(--ink-secondary);
+      }
+
+      .btn-reset-menus:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      /* Menu List — Clean single-column hairline list with inline tag editor */
+      .menu-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 320px;
+        overflow-y: auto;
+      }
+
+      .menu-row {
+        border-bottom: 1px solid var(--border-hairline);
+        padding: 6px 0;
+      }
+
+      .menu-row:last-child {
+        border-bottom: none;
+      }
+
+      .menu-row-main {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 40px;
+      }
+
+      .menu-row-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .slice-swatch {
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        flex-shrink: 0;
+        border: 1px solid rgba(128, 128, 128, 0.28);
+      }
+
+      .menu-row-text {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+
+      .menu-row-name {
+        font-size: 0.94rem;
+        font-weight: 600;
+        color: var(--ink-primary);
+        white-space: nowrap;
+      }
+
+      .menu-row.is-winner .menu-row-name {
+        color: var(--accent);
+      }
+
+      .menu-row.is-excluded-temp .menu-row-name {
+        color: var(--ink-muted);
+        text-decoration: line-through;
+      }
+
+      .menu-row-tags-text {
+        font-size: 0.79rem;
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+
+      .menu-row-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .btn-row-tag {
+        min-height: 32px;
+        padding: 0 9px;
+        border-radius: 7px;
+        border: 1px solid var(--border-hairline);
+        background-color: var(--bg-surface);
+        color: var(--ink-secondary);
+        font-size: 0.78rem;
+        font-weight: 500;
+        white-space: nowrap;
+        transition: background-color 140ms var(--ease-out-snappy),
+          border-color 140ms var(--ease-out-snappy),
+          color 140ms var(--ease-out-snappy);
+      }
+
+      .btn-row-tag:hover:not(:disabled),
+      .btn-row-tag[aria-expanded="true"] {
+        background-color: var(--accent-tint);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .btn-row-tag:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .btn-remove {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink-muted);
+        flex-shrink: 0;
+        transition: background-color 150ms var(--ease-out-snappy),
+          color 150ms var(--ease-out-snappy),
+          opacity 150ms var(--ease-out-snappy);
+      }
+
+      .btn-remove:hover:not(:disabled):not(.is-min-locked) {
+        background-color: var(--accent-tint);
+        color: var(--accent);
+      }
+
+      .btn-remove.is-min-locked {
+        opacity: 0.38;
+      }
+
+      .btn-remove.is-min-locked:hover {
+        background-color: var(--bg-subtle);
+        color: var(--ink-secondary);
+        opacity: 0.72;
+      }
+
+      .btn-remove:disabled {
+        opacity: 0.28;
+        cursor: not-allowed;
+      }
+
+      .row-tag-drawer {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding: 8px 0 6px 21px;
+      }
+
+      .row-tag-drawer[hidden] {
+        display: none;
+      }
+
+      /* Full-Width Today's History Section Below Grid */
+      .history-section {
+        margin-top: 24px;
+      }
+
+      .history-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border-hairline);
+        margin-bottom: 6px;
+        flex-wrap: wrap;
+      }
+
+      .history-head-left {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .text-action {
+        min-height: 36px;
+        padding: 0 8px;
+        font-size: 0.84rem;
+        font-weight: 500;
+        color: var(--ink-muted);
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: color 150ms var(--ease-out-snappy);
+      }
+
+      .text-action:hover:not(:disabled) {
+        color: var(--accent);
+      }
+
+      .text-action:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .history-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .history-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 50px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--border-hairline);
+        font-size: 0.94rem;
+      }
+
+      .history-row:last-child {
+        border-bottom: none;
+      }
+
+      .history-left {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+
+      .history-idx {
+        font-size: 0.8rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+
+      .history-name {
+        font-weight: 700;
+        color: var(--ink-primary);
+      }
+
+      .history-tags {
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+      }
+
+      .history-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.85rem;
+        color: var(--ink-secondary);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .history-mode-text {
+        font-weight: 700;
+        color: var(--ink-primary);
+      }
+
+      .empty-state {
+        margin: 0;
+        padding: 28px 8px;
+        text-align: center;
+        font-size: 0.9rem;
+        color: var(--ink-muted);
+      }
+
+      /* Footer */
+      .site-footer {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 0 24px 36px;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      /* Responsive Breakpoints */
+      @media (max-width: 920px) {
+        .workspace-grid {
+          grid-template-columns: 1fr;
+          gap: 20px;
+        }
+
+        .app-main {
+          padding: 20px 16px 32px;
+        }
+
+        .card {
+          padding: 22px 18px;
+          border-radius: 20px;
+        }
+
+        .wheel-stage {
+          max-width: 360px;
+          margin: 4px auto 20px;
+        }
+
+        .result-body {
+          min-height: 104px;
+        }
+
+        .shortcut-hint {
+          display: none;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .header-inner {
+          padding: 0 14px;
+          height: 58px;
+          gap: 8px;
+        }
+
+        .brand {
+          font-size: 1.02rem;
+        }
+
+        .mode-tab {
+          min-height: 36px;
+          padding: 0 10px;
+          font-size: 0.82rem;
+          gap: 4px;
+        }
+
+        .mode-tab svg {
+          width: 14px;
+          height: 14px;
+        }
+
+        .icon-toggle {
+          padding: 0;
+          min-width: 42px;
+          min-height: 42px;
+        }
+
+        .icon-toggle span {
+          display: none;
+        }
+
+        .page-intro {
+          margin-bottom: 16px;
+        }
+
+        .wheel-stage {
+          max-width: 316px;
+        }
+
+        .wheel-hub {
+          width: 60px;
+          height: 60px;
+          font-size: 0.82rem;
+          border-width: 4px;
+        }
+
+        .btn-remove {
+          width: 40px;
+          height: 40px;
+        }
+
+        .btn-row-tag {
+          min-height: 36px;
+          padding: 0 10px;
+        }
+
+        .site-footer {
+          padding: 0 16px 28px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        body,
+        .card,
+        .site-header,
+        .wheel-pointer,
+        .wheel-hub,
+        .btn-spin,
+        .switch-btn,
+        .switch-thumb,
+        .result-menu-name.pop-in,
+        .btn-spin.spinning svg {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body data-mode="lunch">
+    <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#" class="brand" aria-label="오늘 뭐 먹지 홈">오늘 뭐 먹지</a>
+
+        <div class="mode-switcher" role="tablist" aria-label="식사 모드 전환">
+          <button
+            type="button"
+            role="tab"
+            id="mode-tab-lunch"
+            class="mode-tab"
+            data-mode="lunch"
+            aria-selected="true"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path>
+              <path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path>
+              <path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path>
+              <path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path>
+              <path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+            <span>점심 모드</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="mode-tab-dinner"
+            class="mode-tab"
+            data-mode="dinner"
+            aria-selected="false"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span>저녁 모드</span>
+          </button>
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="sound-toggle"
+            class="icon-toggle"
+            aria-pressed="true"
+            aria-label="효과음 켜기 또는 끄기"
+          >
+            <svg
+              id="sound-icon-on"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg
+              id="sound-icon-off"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              style="display: none"
+            >
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+            <span id="sound-label">효과음 켜짐</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <div class="page-intro">
+        <div class="intro-heading-group">
+          <p class="mode-kicker" id="mode-kicker">
+            <span id="mode-kicker-label">점심 모드</span>
+            <span aria-hidden="true">·</span>
+            <span class="mode-kicker-sub" id="mode-kicker-sub">가볍거나 든든한 한 끼 추천</span>
+          </p>
+          <h1 class="page-title" id="page-heading">오늘의 점심 메뉴 고르기</h1>
+        </div>
+        <p class="page-meta" id="page-meta">점심 기본 8종 · 동일 확률 추첨</p>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Left Column: Roulette Wheel + Tag Filter + Consecutive Exclude Toggle -->
+        <section class="card wheel-card" aria-label="메뉴 룰렛 판">
+          <div class="card-head">
+            <h2 class="card-title" id="wheel-card-title">점심 메뉴 룰렛</h2>
+            <span class="meta-inline" id="wheel-count-meta">8개 후보 · 각 12.5%</span>
+          </div>
+
+          <div
+            class="tag-filter-bar"
+            id="tag-filter-bar"
+            role="group"
+            aria-label="메뉴 태그 필터"
+          ></div>
+
+          <div class="wheel-stage" id="wheel-stage">
+            <svg
+              class="wheel-pointer"
+              id="wheel-pointer"
+              viewBox="0 0 38 48"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                id="wheel-pointer-path"
+                d="M19 46L4.5 16.5C2.8 13 3.2 8.7 5.7 5.7C8.6 2.2 13.5 1 19 1C24.5 1 29.4 2.2 32.3 5.7C34.8 8.7 35.2 13 33.5 16.5L19 46Z"
+                fill="#D9381E"
+                stroke="#FFFFFF"
+                stroke-width="2.5"
+                stroke-linejoin="round"
+              />
+              <circle id="wheel-pointer-dot" cx="19" cy="14" r="4.5" fill="#FFFFFF" />
+            </svg>
+
+            <canvas
+              id="roulette-canvas"
+              role="img"
+              aria-label="선택된 식사 모드의 메뉴가 배치된 원형 룰렛 휠"
+            ></canvas>
+
+            <div class="wheel-empty-notice" id="wheel-empty-notice" aria-live="polite">
+              <p class="wheel-empty-text" id="wheel-empty-text">
+                이 태그의 메뉴가 부족해요
+              </p>
+              <p class="wheel-empty-sub" id="wheel-empty-sub">
+                룰렛을 돌리려면 2개 이상의 메뉴가 필요해요.
+              </p>
+              <button type="button" id="reset-filter-btn" class="btn-outline">
+                전체 메뉴 보기
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="wheel-hub-btn"
+              class="wheel-hub"
+              aria-label="룰렛 가운데 버튼으로 판 돌리기"
+            >
+              시작
+            </button>
+          </div>
+
+          <div class="spin-controls">
+            <div class="exclude-toggle-row">
+              <div class="exclude-toggle-copy">
+                <span class="exclude-toggle-title" id="exclude-toggle-label">
+                  최근 뽑힌 메뉴 임시 제외
+                </span>
+                <span class="exclude-toggle-sub" id="exclude-toggle-sub">
+                  방금 나온 메뉴가 연속으로 당첨되지 않아요
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                id="exclude-last-toggle"
+                class="switch-btn"
+                aria-checked="false"
+                aria-labelledby="exclude-toggle-label"
+              >
+                <span class="switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+
+            <button type="button" id="spin-btn" class="btn-spin">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                <polyline points="21 3 21 9 15 9"></polyline>
+              </svg>
+              <span id="spin-btn-text">판 돌리기</span>
+            </button>
+            <p class="shortcut-hint">스페이스바를 눌러도 바로 돌릴 수 있어요</p>
+          </div>
+        </section>
+
+        <!-- Right Column: Result Card + Menu Management Panel -->
+        <div class="right-stack">
+          <section
+            class="card result-card"
+            id="result-card"
+            aria-live="polite"
+            aria-label="당첨 메뉴 결과"
+          >
+            <p class="result-kicker" id="result-kicker">
+              <span class="result-mode-emphasis" id="result-mode-label">점심 모드</span>
+              <span aria-hidden="true">·</span>
+              <span id="result-status-label">오늘의 추천 결과</span>
+            </p>
+
+            <div class="result-body">
+              <h2 class="result-menu-name is-idle" id="result-menu-name">
+                버튼을 눌러 뽑아보세요
+              </h2>
+              <p class="result-tags-line" id="result-tags-line" hidden></p>
+              <p class="result-desc" id="result-desc">
+                점심 모드 메뉴 8종이 준비되어 있어요. 판 돌리기 버튼을 누르면 오늘의 점심을 골라드려요.
+              </p>
+            </div>
+
+            <div class="result-divider"></div>
+
+            <div class="result-actions">
+              <button type="button" id="respin-btn" class="btn-secondary">
+                판 돌리기
+              </button>
+              <button type="button" id="exclude-btn" class="btn-outline" disabled>
+                이 메뉴 빼고 다시
+              </button>
+            </div>
+          </section>
+
+          <section class="card" aria-label="메뉴 관리 패널">
+            <div class="panel-head-row">
+              <h2 class="card-title" id="manage-panel-title">점심 모드 메뉴 관리</h2>
+              <span class="meta-inline" id="panel-mode-meta">8/16개</span>
+            </div>
+
+            <div
+              class="preset-bar"
+              id="preset-bar"
+              role="group"
+              aria-label="모드별 추천 메뉴 세트"
+            ></div>
+
+            <form id="add-menu-form" class="add-form" novalidate>
+              <input
+                type="text"
+                id="menu-input"
+                class="add-input"
+                maxlength="14"
+                placeholder="원하는 점심 메뉴 추가 (예: 쌀국수)"
+                aria-label="추가할 메뉴 이름"
+                autocomplete="off"
+              />
+              <button type="submit" id="add-menu-btn" class="btn-add">추가</button>
+            </form>
+
+            <div
+              class="new-tag-row"
+              id="new-menu-tags"
+              role="group"
+              aria-label="새 메뉴 태그 선택"
+            >
+              <span class="new-tag-caption">태그 선택</span>
+            </div>
+
+            <p class="form-feedback" id="form-feedback" role="status"></p>
+
+            <div class="manage-toolbar">
+              <p class="manage-rule-note" id="manage-rule-note">
+                최소 2개 이상 · 최대 16개까지 등록
+              </p>
+              <button type="button" id="reset-default-btn" class="btn-reset-menus">
+                기본 메뉴로 초기화
+              </button>
+            </div>
+
+            <ul id="menu-list" class="menu-list" aria-label="현재 모드 메뉴 목록"></ul>
+          </section>
+        </div>
+      </div>
+
+      <!-- Full-width Today's Picked History Section Below -->
+      <section class="card history-section" aria-label="오늘 뽑힌 메뉴 기록">
+        <div class="history-head">
+          <div class="history-head-left">
+            <h2 class="card-title">오늘 뽑힌 메뉴 기록</h2>
+            <span class="meta-inline" id="history-count-meta">오늘 0회 추첨</span>
+          </div>
+          <button type="button" id="clear-history-btn" class="text-action">
+            오늘 기록 비우기
+          </button>
+        </div>
+
+        <ul id="history-list" class="history-list" aria-label="오늘 추첨된 메뉴 목록"></ul>
+        <p id="history-empty" class="empty-state">
+          오늘 뽑힌 메뉴가 아직 없어요. 룰렛을 돌려 첫 번째 메뉴를 추천받아 보세요.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>점심·저녁 모드별로 메뉴와 태그를 편집하면 브라우저에 자동 저장됩니다.</span>
+      <span id="footer-stats">누적 추첨 0회</span>
+    </footer>
+
+    <script>
+      (function () {
+        "use strict";
+
+        const AVAILABLE_TAGS = ["한식", "중식", "일식", "양식", "면/밥", "국물"];
+
+        const MODE_CONFIG = {
+          lunch: {
+            label: "점심 모드",
+            shortLabel: "점심",
+            subtitle: "가볍거나 든든한 한 끼 추천",
+            heading: "오늘의 점심 메뉴 고르기",
+            wheelTitle: "점심 메뉴 룰렛",
+            manageTitle: "점심 모드 메뉴 관리",
+            inputPlaceholder: "원하는 점심 메뉴 추가 (예: 쌀국수)",
+            pointerFill: "#D9381E",
+            pointerStroke: "#FFFFFF",
+            bezelBg: "#222226",
+            bezelInnerStroke: "#3C3C44",
+            pegColor: "#E4BA66",
+            confettiColors: ["#D9381E", "#2E6F5E", "#E07A22", "#2F547E", "#E4BA66"],
+            palette: [
+              { bg: "#D9381E", fg: "#FFFFFF" },
+              { bg: "#FFF6E5", fg: "#18181B" },
+              { bg: "#2E6F5E", fg: "#FFFFFF" },
+              { bg: "#FDE2B8", fg: "#18181B" },
+              { bg: "#E07A22", fg: "#FFFFFF" },
+              { bg: "#EBF3EC", fg: "#18181B" },
+              { bg: "#2F547E", fg: "#FFFFFF" },
+              { bg: "#F6D7CE", fg: "#18181B" },
+            ],
+            oddFallback: { bg: "#525D6A", fg: "#FFFFFF" },
+            defaultPresetKey: "lunch_default",
+            presets: {
+              lunch_default: {
+                label: "점심 기본",
+                items: [
+                  { name: "김치찌개", tags: ["한식", "국물"] },
+                  { name: "돈까스", tags: ["일식", "양식"] },
+                  { name: "제육볶음", tags: ["한식", "면/밥"] },
+                  { name: "국밥", tags: ["한식", "국물", "면/밥"] },
+                  { name: "비빔밥", tags: ["한식", "면/밥"] },
+                  { name: "칼국수", tags: ["한식", "면/밥", "국물"] },
+                  { name: "파스타", tags: ["양식", "면/밥"] },
+                  { name: "샐러드", tags: ["양식"] },
+                ],
+              },
+              lunch_light: {
+                label: "가벼운 점심",
+                items: [
+                  { name: "샐러드", tags: ["양식"] },
+                  { name: "포케", tags: ["양식", "면/밥"] },
+                  { name: "샌드위치", tags: ["양식"] },
+                  { name: "우동", tags: ["일식", "면/밥", "국물"] },
+                  { name: "쌀국수", tags: ["면/밥", "국물"] },
+                  { name: "메밀소바", tags: ["일식", "면/밥"] },
+                  { name: "유부초밥", tags: ["일식", "면/밥"] },
+                  { name: "파스타", tags: ["양식", "면/밥"] },
+                ],
+              },
+              lunch_hearty: {
+                label: "든든한 한식",
+                items: [
+                  { name: "김치찌개", tags: ["한식", "국물"] },
+                  { name: "된장찌개", tags: ["한식", "국물"] },
+                  { name: "제육볶음", tags: ["한식", "면/밥"] },
+                  { name: "국밥", tags: ["한식", "국물", "면/밥"] },
+                  { name: "설렁탕", tags: ["한식", "국물"] },
+                  { name: "부대찌개", tags: ["한식", "국물"] },
+                  { name: "비빔밥", tags: ["한식", "면/밥"] },
+                  { name: "짜장면", tags: ["중식", "면/밥"] },
+                ],
+              },
+            },
+          },
+          dinner: {
+            label: "저녁 모드",
+            shortLabel: "저녁",
+            subtitle: "식사 겸 반주와 외식 느낌 메뉴",
+            heading: "오늘의 저녁 메뉴 고르기",
+            wheelTitle: "저녁 메뉴 룰렛",
+            manageTitle: "저녁 모드 메뉴 관리",
+            inputPlaceholder: "원하는 저녁 메뉴 추가 (예: 양꼬치)",
+            pointerFill: "#E59A28",
+            pointerStroke: "#14161C",
+            bezelBg: "#0B0D12",
+            bezelInnerStroke: "#323A4A",
+            pegColor: "#F0C878",
+            confettiColors: ["#E59A28", "#B83B2A", "#1F4B43", "#F0C878", "#E7DCC8"],
+            palette: [
+              { bg: "#B83B2A", fg: "#FFFFFF" },
+              { bg: "#263147", fg: "#F5F6F8" },
+              { bg: "#D98A1E", fg: "#14161C" },
+              { bg: "#1F4B43", fg: "#F5F6F8" },
+              { bg: "#5B3256", fg: "#FFFFFF" },
+              { bg: "#323C4E", fg: "#F5F6F8" },
+              { bg: "#8F4A24", fg: "#FFFFFF" },
+              { bg: "#E7DCC8", fg: "#18181B" },
+            ],
+            oddFallback: { bg: "#445066", fg: "#FFFFFF" },
+            defaultPresetKey: "dinner_default",
+            presets: {
+              dinner_default: {
+                label: "저녁 기본",
+                items: [
+                  { name: "삼겹살", tags: ["한식"] },
+                  { name: "치킨", tags: ["양식"] },
+                  { name: "초밥", tags: ["일식", "면/밥"] },
+                  { name: "마라탕", tags: ["중식", "국물"] },
+                  { name: "곱창", tags: ["한식"] },
+                  { name: "족발·보쌈", tags: ["한식"] },
+                  { name: "감자탕", tags: ["한식", "국물"] },
+                  { name: "피자", tags: ["양식"] },
+                ],
+              },
+              dinner_banju: {
+                label: "반주 한잔",
+                items: [
+                  { name: "삼겹살", tags: ["한식"] },
+                  { name: "곱창", tags: ["한식"] },
+                  { name: "족발·보쌈", tags: ["한식"] },
+                  { name: "회·해산물", tags: ["일식"] },
+                  { name: "감자탕", tags: ["한식", "국물"] },
+                  { name: "양꼬치", tags: ["중식"] },
+                  { name: "전·막걸리", tags: ["한식"] },
+                  { name: "오뎅탕", tags: ["일식", "국물"] },
+                ],
+              },
+              dinner_dining: {
+                label: "외식 기분",
+                items: [
+                  { name: "초밥", tags: ["일식", "면/밥"] },
+                  { name: "스테이크", tags: ["양식"] },
+                  { name: "파스타", tags: ["양식", "면/밥"] },
+                  { name: "마라탕", tags: ["중식", "국물"] },
+                  { name: "샤브샤브", tags: ["한식", "국물"] },
+                  { name: "피자", tags: ["양식"] },
+                  { name: "라멘", tags: ["일식", "면/밥", "국물"] },
+                  { name: "중식 코스", tags: ["중식"] },
+                ],
+              },
+            },
+          },
+        };
+
+        const MENU_NOTES = {
+          김치찌개: "잘 익은 김치와 돼지고기가 어우러진 실패 없는 국물 메뉴예요.",
+          돈까스: "바삭한 튀김옷과 두툼한 등심으로 든든하게 채우는 정석 한 끼예요.",
+          제육볶음: "매콤달콤한 양념에 밥 한 공기 뚝딱 비우는 인기 메뉴예요.",
+          국밥: "뜨끈한 국물에 밥을 말아 속도 빠르게, 든든하게 챙겨보세요.",
+          비빔밥: "신선한 나물과 고소한 참기름이 어우러져 부담 없이 깔끔해요.",
+          칼국수: "구수한 육수와 쫄깃한 면발로 나른한 오후를 부드럽게 깨워줘요.",
+          파스타: "진한 소스와 쫄깃한 면발로 기분 전환이 되어줘요.",
+          샐러드: "아삭한 채소와 담백한 토핑으로 가볍게 채우는 한 끼예요.",
+          포케: "신선한 재료와 고소한 소스가 조화로운 산뜻한 한 그릇이에요.",
+          샌드위치: "바쁜 일정 속에서도 깔끔하고 간편하게 챙기기 좋아요.",
+          우동: "따뜻한 가쓰오 육수와 탱글한 면발이 편안하게 속을 달래줘요.",
+          쌀국수: "깊고 맑은 육수와 향긋한 허브로 가볍지만 만족스러운 한 그릇이에요.",
+          메밀소바: "깔끔한 쯔유에 시원하게 곁들이는 산뜻한 면 요리예요.",
+          유부초밥: "달콤짭짤한 유부와 고소한 밥으로 가볍게 즐기기 좋아요.",
+          된장찌개: "구수한 집밥 감성으로 편안하게 즐기는 데일리 한식이에요.",
+          설렁탕: "진하게 우려낸 뽀얀 사골 국물로 속을 따뜻하게 채워보세요.",
+          부대찌개: "푸짐한 건더기와 얼큰한 국물로 함께 먹기 좋은 메뉴예요.",
+          짜장면: "달콤 짭짤한 춘장 소스에 쫄깃한 면발이 돋보이는 중식 기본기예요.",
+          삼겹살: "노릇하게 구운 고기에 쌈과 반주 한 잔 곁들이기 딱 좋은 저녁이에요.",
+          치킨: "바삭한 튀김과 촉촉한 속살에 시원한 맥주가 절로 어울려요.",
+          초밥: "신선한 네타와 깔끔한 구성으로 기분 좋은 외식 분위기를 내보세요.",
+          마라탕: "얼얼하고 진한 국물에 원하는 재료를 가득 담아 즐기는 별미예요.",
+          곱창: "고소하게 구워낸 진한 풍미로 하루의 피로를 날리는 반주 단짝이에요.",
+          "족발·보쌈": "야들야들한 수육과 막국수 조합으로 여럿이 나누기에도 완벽해요.",
+          감자탕: "얼큰하고 진한 국물과 부드러운 뼈고기가 식사 겸 안주로 제격이에요.",
+          피자: "풍성한 토핑과 쭉 늘어나는 치즈로 즐거운 저녁 식탁을 만들어줘요.",
+          "회·해산물": "산뜻하고 담백한 바다의 풍미로 가볍게 한잔 곁들이기 좋아요.",
+          양꼬치: "향신료의 감칠맛과 숯불 향이 어우러진 이국적인 저녁 메뉴예요.",
+          "전·막걸리": "고소하게 부쳐낸 전 한 판과 부드러운 한 잔으로 여유를 즐겨보세요.",
+          오뎅탕: "따뜻하고 시원한 국물로 저녁 반주 자리를 포근하게 채워줘요.",
+          스테이크: "두툼하게 구워낸 육즙 가득한 한 접시로 특별한 저녁을 완성해요.",
+          샤브샤브: "맑고 따뜻한 육수에 채소와 고기를 담백하게 즐기는 외식 메뉴예요.",
+          라멘: "진하게 우려낸 육수와 탱글한 생면, 차슈가 어우러진 깊은 맛이에요.",
+          "중식 코스": "불향 가득한 요리들과 함께 여유롭게 즐기는 든든한 저녁이에요.",
+        };
+
+        const STORAGE_KEY = "korean_meal_roulette_v3";
+        const MAX_MENUS = 16;
+        const MIN_MENUS = 2;
+
+        function cloneItems(items) {
+          return items.map((item) => ({
+            name: item.name,
+            tags: Array.isArray(item.tags) ? [...item.tags] : [],
+          }));
+        }
+
+        function getTodayKey(date = new Date()) {
+          const y = date.getFullYear();
+          const m = String(date.getMonth() + 1).padStart(2, "0");
+          const d = String(date.getDate()).padStart(2, "0");
+          return `${y}-${m}-${d}`;
+        }
+
+        // State per mode
+        let currentMode = "lunch";
+        const modeState = {
+          lunch: {
+            menus: cloneItems(MODE_CONFIG.lunch.presets.lunch_default.items),
+            activePreset: "lunch_default",
+            activeTagFilter: "전체",
+            lastWinner: null,
+          },
+          dinner: {
+            menus: cloneItems(MODE_CONFIG.dinner.presets.dinner_default.items),
+            activePreset: "dinner_default",
+            activeTagFilter: "전체",
+            lastWinner: null,
+          },
+        };
+
+        let excludeLastWinner = false;
+        let newMenuSelectedTags = [];
+        let expandedTagMenuName = null;
+        let history = [];
+        let totalSpins = 0;
+        let soundEnabled = true;
+
+        let currentRotation = 0;
+        let isSpinning = false;
+        let audioCtx = null;
+
+        // DOM references
+        const canvas = document.getElementById("roulette-canvas");
+        const ctx = canvas.getContext("2d");
+        const confettiCanvas = document.getElementById("confetti-canvas");
+        const confettiCtx = confettiCanvas.getContext("2d");
+        const wheelStage = document.getElementById("wheel-stage");
+        const wheelPointer = document.getElementById("wheel-pointer");
+        const wheelPointerPath = document.getElementById("wheel-pointer-path");
+        const wheelPointerDot = document.getElementById("wheel-pointer-dot");
+        const wheelEmptyNotice = document.getElementById("wheel-empty-notice");
+        const wheelEmptyText = document.getElementById("wheel-empty-text");
+        const wheelEmptySub = document.getElementById("wheel-empty-sub");
+        const resetFilterBtn = document.getElementById("reset-filter-btn");
+        const wheelHubBtn = document.getElementById("wheel-hub-btn");
+        const spinBtn = document.getElementById("spin-btn");
+        const spinBtnText = document.getElementById("spin-btn-text");
+        const respinBtn = document.getElementById("respin-btn");
+        const excludeBtn = document.getElementById("exclude-btn");
+
+        const excludeLastToggle = document.getElementById("exclude-last-toggle");
+        const excludeToggleSub = document.getElementById("exclude-toggle-sub");
+
+        const modeTabLunch = document.getElementById("mode-tab-lunch");
+        const modeTabDinner = document.getElementById("mode-tab-dinner");
+        const modeKickerLabel = document.getElementById("mode-kicker-label");
+        const modeKickerSub = document.getElementById("mode-kicker-sub");
+        const pageHeading = document.getElementById("page-heading");
+        const pageMeta = document.getElementById("page-meta");
+        const wheelCardTitle = document.getElementById("wheel-card-title");
+        const wheelCountMeta = document.getElementById("wheel-count-meta");
+        const tagFilterBar = document.getElementById("tag-filter-bar");
+
+        const resultCard = document.getElementById("result-card");
+        const resultModeLabel = document.getElementById("result-mode-label");
+        const resultStatusLabel = document.getElementById("result-status-label");
+        const resultMenuName = document.getElementById("result-menu-name");
+        const resultTagsLine = document.getElementById("result-tags-line");
+        const resultDesc = document.getElementById("result-desc");
+
+        const managePanelTitle = document.getElementById("manage-panel-title");
+        const panelModeMeta = document.getElementById("panel-mode-meta");
+        const presetBar = document.getElementById("preset-bar");
+        const manageRuleNote = document.getElementById("manage-rule-note");
+        const addMenuForm = document.getElementById("add-menu-form");
+        const menuInput = document.getElementById("menu-input");
+        const addMenuBtn = document.getElementById("add-menu-btn");
+        const newMenuTagsRow = document.getElementById("new-menu-tags");
+        const formFeedback = document.getElementById("form-feedback");
+        const menuListEl = document.getElementById("menu-list");
+        const resetDefaultBtn = document.getElementById("reset-default-btn");
+
+        const historyCountMeta = document.getElementById("history-count-meta");
+        const historyListEl = document.getElementById("history-list");
+        const historyEmptyEl = document.getElementById("history-empty");
+        const clearHistoryBtn = document.getElementById("clear-history-btn");
+        const footerStats = document.getElementById("footer-stats");
+
+        const soundToggle = document.getElementById("sound-toggle");
+        const soundIconOn = document.getElementById("sound-icon-on");
+        const soundIconOff = document.getElementById("sound-icon-off");
+        const soundLabel = document.getElementById("sound-label");
+
+        const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+        function getMenus() {
+          return modeState[currentMode].menus;
+        }
+
+        function setMenus(nextMenus) {
+          modeState[currentMode].menus = nextMenus;
+        }
+
+        function getActivePreset() {
+          return modeState[currentMode].activePreset;
+        }
+
+        function setActivePreset(presetKey) {
+          modeState[currentMode].activePreset = presetKey;
+        }
+
+        function getActiveTagFilter() {
+          return modeState[currentMode].activeTagFilter;
+        }
+
+        function setActiveTagFilter(tag) {
+          modeState[currentMode].activeTagFilter = tag;
+        }
+
+        function getLastWinner() {
+          return modeState[currentMode].lastWinner;
+        }
+
+        function setLastWinner(winnerName) {
+          modeState[currentMode].lastWinner = winnerName;
+        }
+
+        // Menus visible on the roulette wheel under current tag filter
+        function getWheelMenus() {
+          const menus = getMenus();
+          const tag = getActiveTagFilter();
+          if (tag === "전체") return menus;
+          return menus.filter((item) => item.tags.includes(tag));
+        }
+
+        // Eligible spin indices considering '최근 뽑힌 메뉴 임시 제외'
+        function getEligibleIndices(wheelMenus) {
+          const lastWinner = getLastWinner();
+          if (!excludeLastWinner || !lastWinner || wheelMenus.length < 2) {
+            return wheelMenus.map((_, idx) => idx);
+          }
+          const filtered = wheelMenus
+            .map((item, idx) => (item.name !== lastWinner ? idx : -1))
+            .filter((idx) => idx !== -1);
+          return filtered.length > 0 ? filtered : wheelMenus.map((_, idx) => idx);
+        }
+
+        function inferDefaultTags(name) {
+          for (const modeKey of ["lunch", "dinner"]) {
+            for (const preset of Object.values(MODE_CONFIG[modeKey].presets)) {
+              const found = preset.items.find((it) => it.name === name);
+              if (found) return [...found.tags];
+            }
+          }
+          return [];
+        }
+
+        function normalizeSavedMenus(rawList) {
+          return rawList
+            .slice(0, MAX_MENUS)
+            .map((entry) => {
+              if (typeof entry === "string") {
+                return { name: entry, tags: inferDefaultTags(entry) };
+              }
+              if (entry && typeof entry.name === "string") {
+                const validTags = Array.isArray(entry.tags)
+                  ? entry.tags.filter((t) => AVAILABLE_TAGS.includes(t))
+                  : [];
+                return { name: entry.name, tags: validTags };
+              }
+              return null;
+            })
+            .filter(Boolean);
+        }
+
+        function loadState() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+
+            if (parsed.currentMode === "lunch" || parsed.currentMode === "dinner") {
+              currentMode = parsed.currentMode;
+            }
+
+            if (parsed.modeState && typeof parsed.modeState === "object") {
+              ["lunch", "dinner"].forEach((modeKey) => {
+                const saved = parsed.modeState[modeKey];
+                if (!saved) return;
+                if (Array.isArray(saved.menus) && saved.menus.length >= MIN_MENUS) {
+                  const normalized = normalizeSavedMenus(saved.menus);
+                  if (normalized.length >= MIN_MENUS) {
+                    modeState[modeKey].menus = normalized;
+                  }
+                }
+                if (typeof saved.activePreset === "string") {
+                  modeState[modeKey].activePreset = saved.activePreset;
+                }
+                if (
+                  typeof saved.activeTagFilter === "string" &&
+                  (saved.activeTagFilter === "전체" ||
+                    AVAILABLE_TAGS.includes(saved.activeTagFilter))
+                ) {
+                  modeState[modeKey].activeTagFilter = saved.activeTagFilter;
+                }
+                if (typeof saved.lastWinner === "string") {
+                  modeState[modeKey].lastWinner = saved.lastWinner;
+                }
+              });
+            }
+
+            if (typeof parsed.excludeLastWinner === "boolean") {
+              excludeLastWinner = parsed.excludeLastWinner;
+            }
+            if (Array.isArray(parsed.history)) {
+              const todayKey = getTodayKey();
+              history = parsed.history
+                .filter((item) => item && item.dateKey === todayKey)
+                .slice(0, 30);
+            }
+            if (typeof parsed.totalSpins === "number" && parsed.totalSpins >= 0) {
+              totalSpins = parsed.totalSpins;
+            }
+            if (typeof parsed.soundEnabled === "boolean") {
+              soundEnabled = parsed.soundEnabled;
+            }
+          } catch (_) {
+            // Ignore storage errors
+          }
+        }
+
+        function saveState() {
+          try {
+            localStorage.setItem(
+              STORAGE_KEY,
+              JSON.stringify({
+                currentMode,
+                excludeLastWinner,
+                modeState: {
+                  lunch: {
+                    menus: modeState.lunch.menus,
+                    activePreset: modeState.lunch.activePreset,
+                    activeTagFilter: modeState.lunch.activeTagFilter,
+                    lastWinner: modeState.lunch.lastWinner,
+                  },
+                  dinner: {
+                    menus: modeState.dinner.menus,
+                    activePreset: modeState.dinner.activePreset,
+                    activeTagFilter: modeState.dinner.activeTagFilter,
+                    lastWinner: modeState.dinner.lastWinner,
+                  },
+                },
+                history: history.slice(0, 30),
+                totalSpins,
+                soundEnabled,
+              })
+            );
+          } catch (_) {
+            // Ignore storage errors
+          }
+        }
+
+        function getSliceColor(index, total, modeKey = currentMode) {
+          const cfg = MODE_CONFIG[modeKey];
+          if (total % 2 === 1 && index === total - 1) {
+            return cfg.oddFallback;
+          }
+          return cfg.palette[index % cfg.palette.length];
+        }
+
+        function getIndexAtRotation(rotation, wheelMenus) {
+          const count = wheelMenus.length;
+          if (count === 0) return -1;
+          const sliceAngle = (Math.PI * 2) / count;
+          const twoPi = Math.PI * 2;
+          const normalized = (((-rotation) % twoPi) + twoPi) % twoPi;
+          return Math.floor(normalized / sliceAngle) % count;
+        }
+
+        // Web Audio subtle sound synthesis
+        function ensureAudio() {
+          if (!soundEnabled) return null;
+          if (!audioCtx) {
+            const AudioContextClass =
+              window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return null;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume().catch(() => {});
+          }
+          return audioCtx;
+        }
+
+        function playTickSound() {
+          const ac = ensureAudio();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(currentMode === "lunch" ? 660 : 540, now);
+          osc.frequency.exponentialRampToValueAtTime(210, now + 0.032);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.04);
+        }
+
+        function playWinChime() {
+          const ac = ensureAudio();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const notes =
+            currentMode === "lunch"
+              ? [523.25, 659.25, 783.99]
+              : [440.0, 554.37, 659.25];
+          notes.forEach((freq, idx) => {
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = "sine";
+            const start = now + idx * 0.085;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.linearRampToValueAtTime(0.11, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(start);
+            osc.stop(start + 0.38);
+          });
+        }
+
+        // Canvas Sizing & Drawing
+        let canvasSize = 400;
+
+        function resizeCanvas() {
+          const rect = wheelStage.getBoundingClientRect();
+          const size = Math.max(240, Math.floor(Math.min(rect.width, 420)));
+          const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+          canvasSize = size;
+          canvas.width = Math.round(size * dpr);
+          canvas.height = Math.round(size * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawWheel();
+        }
+
+        function drawWheel() {
+          const cfg = MODE_CONFIG[currentMode];
+          const wheelMenus = getWheelMenus();
+          const lastWinner = getLastWinner();
+          const size = canvasSize;
+          const cx = size / 2;
+          const cy = size / 2;
+          const outerRadius = size / 2 - 4;
+          const rimWidth = Math.max(10, Math.round(size * 0.032));
+          const wheelRadius = outerRadius - rimWidth;
+          const count = wheelMenus.length;
+
+          ctx.clearRect(0, 0, size, size);
+
+          // Outer Bezel Ring
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, outerRadius, 0, Math.PI * 2);
+          ctx.fillStyle = cfg.bezelBg;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, wheelRadius + 2, 0, Math.PI * 2);
+          ctx.strokeStyle = cfg.bezelInnerStroke;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+
+          if (count < 2) {
+            // Draw quiet placeholder circle when filter has fewer than 2 items
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, wheelRadius, 0, Math.PI * 2);
+            ctx.fillStyle = currentMode === "dinner" ? "#1E2430" : "#F1F0EA";
+            ctx.fill();
+            ctx.restore();
+            return;
+          }
+
+          const sliceAngle = (Math.PI * 2) / count;
+          const activeIdx = getIndexAtRotation(currentRotation, wheelMenus);
+
+          for (let i = 0; i < count; i++) {
+            const item = wheelMenus[i];
+            const startAngle = currentRotation - Math.PI / 2 + i * sliceAngle;
+            const endAngle = startAngle + sliceAngle;
+            const palette = getSliceColor(i, count, currentMode);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, wheelRadius, startAngle, endAngle);
+            ctx.closePath();
+            ctx.fillStyle = palette.bg;
+            ctx.fill();
+
+            if (
+              !isSpinning &&
+              lastWinner !== null &&
+              i === activeIdx &&
+              item.name === lastWinner
+            ) {
+              ctx.fillStyle =
+                currentMode === "dinner"
+                  ? "rgba(255, 240, 200, 0.14)"
+                  : "rgba(255, 255, 255, 0.16)";
+              ctx.fill();
+            }
+
+            // Visually soften a slice if it is temporarily excluded on next spin
+            const isTempExcluded =
+              !isSpinning && excludeLastWinner && lastWinner === item.name;
+            if (isTempExcluded) {
+              ctx.fillStyle =
+                currentMode === "dinner"
+                  ? "rgba(11, 13, 18, 0.42)"
+                  : "rgba(255, 255, 255, 0.35)";
+              ctx.fill();
+            }
+
+            ctx.strokeStyle =
+              currentMode === "dinner"
+                ? "rgba(11, 13, 18, 0.45)"
+                : "rgba(24, 24, 27, 0.16)";
+            ctx.lineWidth = 1.25;
+            ctx.stroke();
+
+            // Slice text
+            const midAngle = startAngle + sliceAngle / 2;
+            ctx.translate(cx, cy);
+            ctx.rotate(midAngle);
+
+            const baseFontSize =
+              count <= 6 ? size * 0.047 : count <= 10 ? size * 0.041 : size * 0.035;
+            const label = item.name;
+            const lengthScale = label.length > 5 ? 0.85 : 1;
+            const fontSize = Math.max(11.5, Math.min(20, baseFontSize * lengthScale));
+
+            ctx.font = `700 ${fontSize.toFixed(1)}px "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+            ctx.fillStyle = palette.fg;
+            if (isTempExcluded) {
+              ctx.globalAlpha = 0.55;
+            }
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+
+            const maxTextWidth = wheelRadius * 0.56;
+            let displayLabel = label;
+            if (ctx.measureText(displayLabel).width > maxTextWidth) {
+              while (
+                displayLabel.length > 1 &&
+                ctx.measureText(displayLabel + "…").width > maxTextWidth
+              ) {
+                displayLabel = displayLabel.slice(0, -1);
+              }
+              displayLabel += "…";
+            }
+
+            const textRadius = wheelRadius - Math.max(16, size * 0.048);
+            ctx.fillText(displayLabel, textRadius, 0.5);
+            ctx.restore();
+          }
+
+          // Mode-matched Rim Pegs
+          const pegRadius = outerRadius - rimWidth / 2;
+          const pegDotRadius = Math.max(2.6, size * 0.0075);
+          for (let i = 0; i < count; i++) {
+            const angle = currentRotation - Math.PI / 2 + i * sliceAngle;
+            const px = cx + Math.cos(angle) * pegRadius;
+            const py = cy + Math.sin(angle) * pegRadius;
+            ctx.beginPath();
+            ctx.arc(px, py, pegDotRadius, 0, Math.PI * 2);
+            ctx.fillStyle = cfg.pegColor;
+            ctx.fill();
+          }
+        }
+
+        // Pointer tick animation
+        let tickTimeout = null;
+        function triggerPointerTick() {
+          if (reducedMotionQuery.matches) return;
+          wheelPointer.classList.remove("tick");
+          void wheelPointer.offsetWidth;
+          wheelPointer.classList.add("tick");
+          clearTimeout(tickTimeout);
+          tickTimeout = setTimeout(() => {
+            wheelPointer.classList.remove("tick");
+          }, 85);
+        }
+
+        // Subtle celebratory confetti burst
+        let confettiFrame = null;
+        function launchConfetti() {
+          if (reducedMotionQuery.matches) return;
+          if (confettiFrame) cancelAnimationFrame(confettiFrame);
+
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          confettiCanvas.width = Math.round(w * dpr);
+          confettiCanvas.height = Math.round(h * dpr);
+          confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const rect = resultCard.getBoundingClientRect();
+          const originX = rect.left + rect.width / 2;
+          const originY = Math.max(80, Math.min(h * 0.45, rect.top + 60));
+
+          const colors = MODE_CONFIG[currentMode].confettiColors;
+          const particles = Array.from({ length: 42 }, () => {
+            const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+            const speed = 4 + Math.random() * 6.5;
+            return {
+              x: originX + (Math.random() - 0.5) * 60,
+              y: originY,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - 1.5,
+              size: 5 + Math.random() * 5,
+              rot: Math.random() * Math.PI * 2,
+              vrot: (Math.random() - 0.5) * 0.24,
+              color: colors[Math.floor(Math.random() * colors.length)],
+              alpha: 1,
+            };
+          });
+
+          const startTime = performance.now();
+          const duration = 1350;
+
+          function step(now) {
+            const elapsed = now - startTime;
+            confettiCtx.clearRect(0, 0, w, h);
+
+            if (elapsed >= duration) {
+              confettiFrame = null;
+              return;
+            }
+
+            const progress = elapsed / duration;
+            for (const p of particles) {
+              p.x += p.vx;
+              p.y += p.vy;
+              p.vy += 0.22;
+              p.vx *= 0.99;
+              p.rot += p.vrot;
+              p.alpha = Math.max(0, 1 - Math.pow(progress, 2));
+
+              confettiCtx.save();
+              confettiCtx.globalAlpha = p.alpha;
+              confettiCtx.translate(p.x, p.y);
+              confettiCtx.rotate(p.rot);
+              confettiCtx.fillStyle = p.color;
+              confettiCtx.fillRect(-p.size / 2, -p.size * 0.35, p.size, p.size * 0.7);
+              confettiCtx.restore();
+            }
+
+            confettiFrame = requestAnimationFrame(step);
+          }
+
+          confettiFrame = requestAnimationFrame(step);
+        }
+
+        function formatTime(date) {
+          const hours = date.getHours();
+          const minutes = String(date.getMinutes()).padStart(2, "0");
+          const period = hours < 12 ? "오전" : "오후";
+          const displayHour = hours % 12 === 0 ? 12 : hours % 12;
+          return `${period} ${displayHour}:${minutes}`;
+        }
+
+        // Spin Roulette!
+        function spinWheel() {
+          const wheelMenus = getWheelMenus();
+          if (isSpinning || wheelMenus.length < MIN_MENUS) return;
+
+          ensureAudio();
+          isSpinning = true;
+          updateSpinControls();
+
+          const count = wheelMenus.length;
+          const sliceAngle = (Math.PI * 2) / count;
+          const twoPi = Math.PI * 2;
+
+          // Choose uniform random slice from eligible indices (excluding last winner if enabled)
+          const eligibleIndices = getEligibleIndices(wheelMenus);
+          const targetIndex =
+            eligibleIndices[Math.floor(Math.random() * eligibleIndices.length)];
+
+          const safeOffset = 0.16 + Math.random() * 0.68;
+          const targetPointerRel = (targetIndex + safeOffset) * sliceAngle;
+          const desiredMod = (((-targetPointerRel) % twoPi) + twoPi) % twoPi;
+          const currentMod = ((currentRotation % twoPi) + twoPi) % twoPi;
+
+          let deltaMod = desiredMod - currentMod;
+          if (deltaMod <= 0.05) deltaMod += twoPi;
+
+          const extraTurns = reducedMotionQuery.matches
+            ? 2
+            : 6 + Math.floor(Math.random() * 3);
+          const startRotation = currentRotation;
+          const totalDelta = extraTurns * twoPi + deltaMod;
+          const duration = reducedMotionQuery.matches ? 650 : 4500;
+          const startTime = performance.now();
+
+          let lastPassedSlice = getIndexAtRotation(startRotation, wheelMenus);
+
+          resultCard.classList.remove("has-winner");
+          resultMenuName.className = "result-menu-name is-spinning";
+          resultTagsLine.hidden = true;
+          resultStatusLabel.textContent = "메뉴 추첨 중";
+          resultDesc.textContent = `${MODE_CONFIG[currentMode].label} 룰렛이 천천히 멈추는 중이에요. 어떤 메뉴가 나올까요?`;
+
+          function animate(now) {
+            const elapsed = now - startTime;
+            const t = Math.min(1, elapsed / duration);
+            const eased = 1 - Math.pow(1 - t, 4.2);
+
+            currentRotation = startRotation + totalDelta * eased;
+            drawWheel();
+
+            const currentSlice = getIndexAtRotation(currentRotation, wheelMenus);
+            if (currentSlice !== lastPassedSlice && currentSlice >= 0) {
+              lastPassedSlice = currentSlice;
+              resultMenuName.textContent = wheelMenus[currentSlice].name;
+              triggerPointerTick();
+              playTickSound();
+            }
+
+            if (t < 1) {
+              requestAnimationFrame(animate);
+            } else {
+              currentRotation = ((currentRotation % twoPi) + twoPi) % twoPi;
+              finishSpin(wheelMenus);
+            }
+          }
+
+          requestAnimationFrame(animate);
+        }
+
+        function finishSpin(wheelMenus) {
+          isSpinning = false;
+          const landedIndex = getIndexAtRotation(currentRotation, wheelMenus);
+          const winnerObj = wheelMenus[landedIndex];
+          const winnerName = winnerObj.name;
+          setLastWinner(winnerName);
+          totalSpins += 1;
+
+          const now = new Date();
+          history.unshift({
+            menu: winnerName,
+            tags: [...winnerObj.tags],
+            mode: currentMode,
+            meal: MODE_CONFIG[currentMode].shortLabel,
+            time: formatTime(now),
+            dateKey: getTodayKey(now),
+          });
+          if (history.length > 30) history = history.slice(0, 30);
+
+          saveState();
+          drawWheel();
+          renderWinner(winnerObj);
+          renderMenuList();
+          renderHistory();
+          updateSpinControls();
+          playWinChime();
+          launchConfetti();
+        }
+
+        function renderWinner(winnerObj) {
+          const cfg = MODE_CONFIG[currentMode];
+          resultCard.classList.add("has-winner");
+          resultModeLabel.textContent = cfg.label;
+          resultStatusLabel.textContent = "오늘의 당첨 메뉴";
+
+          resultMenuName.className = "result-menu-name";
+          resultMenuName.textContent = winnerObj.name;
+          void resultMenuName.offsetWidth;
+          resultMenuName.classList.add("pop-in");
+
+          if (winnerObj.tags.length > 0) {
+            resultTagsLine.textContent = winnerObj.tags.join(" · ");
+            resultTagsLine.hidden = false;
+          } else {
+            resultTagsLine.hidden = true;
+          }
+
+          resultDesc.textContent =
+            MENU_NOTES[winnerObj.name] ||
+            `${cfg.label}에 등록된 메뉴가 오늘의 주인공으로 뽑혔어요.`;
+          respinBtn.textContent = "다시 돌리기";
+        }
+
+        function renderIdleResult() {
+          const cfg = MODE_CONFIG[currentMode];
+          const wheelMenus = getWheelMenus();
+          const activeTag = getActiveTagFilter();
+          resultCard.classList.remove("has-winner");
+          resultModeLabel.textContent = cfg.label;
+          resultStatusLabel.textContent = "오늘의 추천 결과";
+          resultMenuName.className = "result-menu-name is-idle";
+          resultMenuName.textContent = "버튼을 눌러 뽑아보세요";
+          resultTagsLine.hidden = true;
+
+          if (activeTag === "전체") {
+            resultDesc.textContent = `${cfg.label} 메뉴 ${wheelMenus.length}종이 룰렛에 준비되어 있어요. 판 돌리기 버튼을 누르면 오늘의 ${cfg.shortLabel} 메뉴를 골라드려요.`;
+          } else {
+            resultDesc.textContent = `'${activeTag}' 태그 메뉴 ${wheelMenus.length}종이 선택되었어요. 판 돌리기 버튼을 눌러보세요.`;
+          }
+          respinBtn.textContent = "판 돌리기";
+        }
+
+        function updateSpinControls() {
+          const menus = getMenus();
+          const wheelMenus = getWheelMenus();
+          const lastWinner = getLastWinner();
+          const activeTag = getActiveTagFilter();
+          const canSpin = !isSpinning && wheelMenus.length >= MIN_MENUS;
+
+          spinBtn.disabled = !canSpin;
+          wheelHubBtn.disabled = !canSpin;
+          respinBtn.disabled = !canSpin;
+
+          const hasLastWinnerInMenus =
+            Boolean(lastWinner) && menus.some((m) => m.name === lastWinner);
+          excludeBtn.disabled =
+            isSpinning || !hasLastWinnerInMenus || menus.length <= MIN_MENUS;
+
+          spinBtn.classList.toggle("spinning", isSpinning);
+          spinBtnText.textContent = isSpinning ? "돌아가는 중..." : "판 돌리기";
+          wheelHubBtn.textContent = isSpinning ? "회전" : "시작";
+
+          // Wheel insufficient notice when tag filter has < 2 items
+          if (!isSpinning && wheelMenus.length < MIN_MENUS) {
+            wheelEmptyNotice.classList.add("is-visible");
+            if (wheelMenus.length === 0) {
+              wheelEmptyText.textContent = `'${activeTag}' 태그 메뉴가 없어요`;
+              wheelEmptySub.textContent =
+                "메뉴 관리에서 태그를 지정하거나 전체 메뉴로 돌려보세요.";
+            } else {
+              wheelEmptyText.textContent = `'${activeTag}' 메뉴가 1개뿐이에요`;
+              wheelEmptySub.textContent =
+                "룰렛을 돌리려면 같은 태그 메뉴가 2개 이상 필요해요.";
+            }
+          } else {
+            wheelEmptyNotice.classList.remove("is-visible");
+          }
+
+          // Exclude last winner switch UI
+          excludeLastToggle.setAttribute(
+            "aria-checked",
+            excludeLastWinner ? "true" : "false"
+          );
+          excludeLastToggle.disabled = isSpinning;
+
+          const isLastWinnerInWheel =
+            Boolean(lastWinner) && wheelMenus.some((m) => m.name === lastWinner);
+          if (excludeLastWinner && isLastWinnerInWheel && wheelMenus.length >= 2) {
+            excludeToggleSub.textContent = `이번 추첨에서 직전 메뉴 '${lastWinner}' 임시 제외 중`;
+          } else if (excludeLastWinner) {
+            excludeToggleSub.textContent =
+              "당첨된 메뉴는 다음 추첨에서 자동으로 제외돼요";
+          } else {
+            excludeToggleSub.textContent =
+              "방금 나온 메뉴가 연속으로 당첨되지 않아요";
+          }
+
+          modeTabLunch.disabled = isSpinning;
+          modeTabDinner.disabled = isSpinning;
+          menuInput.disabled = isSpinning || menus.length >= MAX_MENUS;
+          addMenuBtn.disabled = isSpinning || menus.length >= MAX_MENUS;
+          resetDefaultBtn.disabled = isSpinning;
+          clearHistoryBtn.disabled =
+            isSpinning || getTodayHistory().length === 0;
+
+          Array.from(presetBar.querySelectorAll(".preset-btn")).forEach((btn) => {
+            btn.disabled = isSpinning;
+          });
+          Array.from(tagFilterBar.querySelectorAll(".filter-btn")).forEach((btn) => {
+            btn.disabled = isSpinning;
+          });
+        }
+
+        function updateModeChrome() {
+          const cfg = MODE_CONFIG[currentMode];
+          document.body.setAttribute("data-mode", currentMode);
+
+          modeTabLunch.setAttribute(
+            "aria-selected",
+            currentMode === "lunch" ? "true" : "false"
+          );
+          modeTabDinner.setAttribute(
+            "aria-selected",
+            currentMode === "dinner" ? "true" : "false"
+          );
+
+          modeKickerLabel.textContent = cfg.label;
+          modeKickerSub.textContent = cfg.subtitle;
+          pageHeading.textContent = cfg.heading;
+          wheelCardTitle.textContent = cfg.wheelTitle;
+          managePanelTitle.textContent = cfg.manageTitle;
+          resultModeLabel.textContent = cfg.label;
+          menuInput.placeholder = cfg.inputPlaceholder;
+
+          wheelPointerPath.setAttribute("fill", cfg.pointerFill);
+          wheelPointerPath.setAttribute("stroke", cfg.pointerStroke);
+          wheelPointerDot.setAttribute("fill", cfg.pointerStroke);
+        }
+
+        function updateMetaTexts() {
+          const cfg = MODE_CONFIG[currentMode];
+          const menus = getMenus();
+          const wheelMenus = getWheelMenus();
+          const activePreset = getActivePreset();
+          const activeTag = getActiveTagFilter();
+
+          const totalCount = menus.length;
+          const wheelCount = wheelMenus.length;
+
+          // Adjust denominator if excluding last winner from wheel targets
+          const eligibleCount = getEligibleIndices(wheelMenus).length;
+          const pct =
+            eligibleCount > 0
+              ? (100 / eligibleCount).toFixed(1).replace(/\.0$/, "")
+              : "0";
+
+          if (activeTag === "전체") {
+            wheelCountMeta.textContent =
+              eligibleCount !== wheelCount
+                ? `${wheelCount}개 중 ${eligibleCount}개 추첨 · 각 ${pct}%`
+                : `${wheelCount}개 후보 · 각 ${pct}%`;
+          } else {
+            wheelCountMeta.textContent =
+              eligibleCount !== wheelCount
+                ? `'${activeTag}' ${wheelCount}개 중 ${eligibleCount}개 · 각 ${pct}%`
+                : `'${activeTag}' ${wheelCount}개 · 각 ${pct}%`;
+          }
+
+          panelModeMeta.textContent = `${totalCount}/${MAX_MENUS}개`;
+
+          if (totalCount <= MIN_MENUS) {
+            manageRuleNote.textContent = `룰렛이 돌려면 최소 ${MIN_MENUS}개 이상 남아야 해요`;
+            manageRuleNote.classList.add("is-warning");
+          } else {
+            manageRuleNote.textContent = `최소 ${MIN_MENUS}개 이상 · 최대 ${MAX_MENUS}개까지 등록`;
+            manageRuleNote.classList.remove("is-warning");
+          }
+
+          const presetObj = cfg.presets[activePreset];
+          const presetLabel = presetObj
+            ? `${presetObj.label} ${totalCount}종`
+            : `${cfg.shortLabel} 맞춤 ${totalCount}종`;
+          pageMeta.textContent = `${presetLabel} · 동일 확률 추첨`;
+          footerStats.textContent = `누적 추첨 ${totalSpins}회`;
+        }
+
+        function renderTagFilters() {
+          const menus = getMenus();
+          const activeTag = getActiveTagFilter();
+          tagFilterBar.textContent = "";
+
+          const allOptions = ["전체", ...AVAILABLE_TAGS];
+          allOptions.forEach((tag) => {
+            const count =
+              tag === "전체"
+                ? menus.length
+                : menus.filter((m) => m.tags.includes(tag)).length;
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "filter-btn";
+            btn.setAttribute("aria-pressed", tag === activeTag ? "true" : "false");
+            btn.disabled = isSpinning;
+            btn.textContent = `${tag} ${count}`;
+
+            btn.addEventListener("click", () => {
+              if (isSpinning) return;
+              setActiveTagFilter(tag);
+              saveState();
+              renderTagFilters();
+              drawWheel();
+              updateMetaTexts();
+              updateSpinControls();
+              if (!getLastWinner()) {
+                renderIdleResult();
+              }
+            });
+
+            tagFilterBar.appendChild(btn);
+          });
+        }
+
+        function renderNewMenuTagPicker() {
+          // Keep the caption span and rebuild tag toggle buttons
+          const caption = newMenuTagsRow.querySelector(".new-tag-caption");
+          newMenuTagsRow.textContent = "";
+          if (caption) newMenuTagsRow.appendChild(caption);
+
+          AVAILABLE_TAGS.forEach((tag) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "tag-toggle-btn";
+            btn.setAttribute(
+              "aria-pressed",
+              newMenuSelectedTags.includes(tag) ? "true" : "false"
+            );
+            btn.textContent = tag;
+            btn.addEventListener("click", () => {
+              if (newMenuSelectedTags.includes(tag)) {
+                newMenuSelectedTags = newMenuSelectedTags.filter((t) => t !== tag);
+              } else {
+                newMenuSelectedTags = [...newMenuSelectedTags, tag];
+              }
+              renderNewMenuTagPicker();
+            });
+            newMenuTagsRow.appendChild(btn);
+          });
+        }
+
+        function renderPresets() {
+          const cfg = MODE_CONFIG[currentMode];
+          const activePreset = getActivePreset();
+          presetBar.textContent = "";
+
+          Object.entries(cfg.presets).forEach(([key, preset]) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "preset-btn";
+            btn.dataset.preset = key;
+            btn.setAttribute("aria-pressed", key === activePreset ? "true" : "false");
+            btn.disabled = isSpinning;
+            btn.textContent = preset.label;
+            btn.addEventListener("click", () => applyPreset(key));
+            presetBar.appendChild(btn);
+          });
+        }
+
+        function renderMenuList() {
+          const menus = getMenus();
+          const wheelMenus = getWheelMenus();
+          const lastWinner = getLastWinner();
+          const isAtMin = menus.length <= MIN_MENUS;
+          menuListEl.textContent = "";
+
+          menus.forEach((item, index) => {
+            const li = document.createElement("li");
+            li.className = "menu-row";
+            if (!isSpinning && lastWinner === item.name) {
+              li.classList.add("is-winner");
+            }
+            if (excludeLastWinner && lastWinner === item.name) {
+              li.classList.add("is-excluded-temp");
+            }
+
+            const mainRow = document.createElement("div");
+            mainRow.className = "menu-row-main";
+
+            const left = document.createElement("div");
+            left.className = "menu-row-left";
+
+            // Swatch matches wheel slice color if item is in current filter, else subtle gray
+            const wheelIdx = wheelMenus.findIndex((wm) => wm.name === item.name);
+            const swatch = document.createElement("span");
+            swatch.className = "slice-swatch";
+            swatch.style.backgroundColor =
+              wheelIdx >= 0
+                ? getSliceColor(wheelIdx, wheelMenus.length, currentMode).bg
+                : "transparent";
+            swatch.setAttribute("aria-hidden", "true");
+
+            const textGroup = document.createElement("div");
+            textGroup.className = "menu-row-text";
+
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "menu-row-name";
+            nameSpan.textContent = item.name;
+
+            const tagsText = document.createElement("span");
+            tagsText.className = "menu-row-tags-text";
+            const tagLabel =
+              item.tags.length > 0 ? item.tags.join(" · ") : "태그 없음";
+            tagsText.textContent =
+              excludeLastWinner && lastWinner === item.name
+                ? `${tagLabel} · 임시 제외`
+                : tagLabel;
+
+            textGroup.appendChild(nameSpan);
+            textGroup.appendChild(tagsText);
+
+            left.appendChild(swatch);
+            left.appendChild(textGroup);
+
+            const actions = document.createElement("div");
+            actions.className = "menu-row-actions";
+
+            const isExpanded = expandedTagMenuName === item.name;
+            const tagEditBtn = document.createElement("button");
+            tagEditBtn.type = "button";
+            tagEditBtn.className = "btn-row-tag";
+            tagEditBtn.disabled = isSpinning;
+            tagEditBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+            tagEditBtn.textContent = "태그";
+            tagEditBtn.addEventListener("click", () => {
+              expandedTagMenuName =
+                expandedTagMenuName === item.name ? null : item.name;
+              renderMenuList();
+            });
+
+            const removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "btn-remove";
+            removeBtn.disabled = isSpinning;
+            if (isAtMin) {
+              removeBtn.classList.add("is-min-locked");
+              removeBtn.setAttribute("aria-disabled", "true");
+            }
+            removeBtn.setAttribute("aria-label", `${item.name} 메뉴 삭제`);
+            removeBtn.innerHTML =
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+
+            removeBtn.addEventListener("click", () => {
+              removeMenuAt(index);
+            });
+
+            actions.appendChild(tagEditBtn);
+            actions.appendChild(removeBtn);
+
+            mainRow.appendChild(left);
+            mainRow.appendChild(actions);
+            li.appendChild(mainRow);
+
+            // Inline Tag Selector Drawer for this menu item
+            const drawer = document.createElement("div");
+            drawer.className = "row-tag-drawer";
+            drawer.hidden = !isExpanded;
+
+            AVAILABLE_TAGS.forEach((tag) => {
+              const tBtn = document.createElement("button");
+              tBtn.type = "button";
+              tBtn.className = "tag-toggle-btn";
+              const hasTag = item.tags.includes(tag);
+              tBtn.setAttribute("aria-pressed", hasTag ? "true" : "false");
+              tBtn.disabled = isSpinning;
+              tBtn.textContent = tag;
+              tBtn.addEventListener("click", () => {
+                toggleMenuTag(index, tag);
+              });
+              drawer.appendChild(tBtn);
+            });
+
+            li.appendChild(drawer);
+            menuListEl.appendChild(li);
+          });
+
+          renderPresets();
+          renderTagFilters();
+          updateMetaTexts();
+          updateSpinControls();
+        }
+
+        function getTodayHistory() {
+          const todayKey = getTodayKey();
+          return history.filter((entry) => entry.dateKey === todayKey);
+        }
+
+        function renderHistory() {
+          const todayEntries = getTodayHistory();
+          historyListEl.textContent = "";
+          historyCountMeta.textContent = `오늘 ${todayEntries.length}회 추천`;
+
+          if (todayEntries.length === 0) {
+            historyEmptyEl.style.display = "block";
+            updateMetaTexts();
+            updateSpinControls();
+            return;
+          }
+          historyEmptyEl.style.display = "none";
+
+          todayEntries.forEach((entry, idx) => {
+            const li = document.createElement("li");
+            li.className = "history-row";
+
+            const left = document.createElement("div");
+            left.className = "history-left";
+
+            const indexSpan = document.createElement("span");
+            indexSpan.className = "history-idx";
+            indexSpan.textContent = String(idx + 1).padStart(2, "0");
+
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "history-name";
+            nameSpan.textContent = entry.menu;
+
+            left.appendChild(indexSpan);
+            left.appendChild(nameSpan);
+
+            if (Array.isArray(entry.tags) && entry.tags.length > 0) {
+              const tagsSpan = document.createElement("span");
+              tagsSpan.className = "history-tags";
+              tagsSpan.textContent = entry.tags.join(" · ");
+              left.appendChild(tagsSpan);
+            }
+
+            const meta = document.createElement("div");
+            meta.className = "history-meta";
+
+            const modeSpan = document.createElement("span");
+            modeSpan.className = "history-mode-text";
+            modeSpan.textContent = entry.meal;
+
+            const sep = document.createElement("span");
+            sep.setAttribute("aria-hidden", "true");
+            sep.textContent = "·";
+
+            const timeSpan = document.createElement("span");
+            timeSpan.textContent = entry.time;
+
+            meta.appendChild(modeSpan);
+            meta.appendChild(sep);
+            meta.appendChild(timeSpan);
+
+            li.appendChild(left);
+            li.appendChild(meta);
+            historyListEl.appendChild(li);
+          });
+
+          updateMetaTexts();
+          updateSpinControls();
+        }
+
+        function showFeedback(message, isInfo = false) {
+          formFeedback.textContent = message;
+          formFeedback.classList.toggle("is-info", Boolean(isInfo));
+        }
+
+        function toggleMenuTag(index, tag) {
+          if (isSpinning) return;
+          const menus = getMenus();
+          const target = menus[index];
+          if (!target) return;
+
+          if (target.tags.includes(tag)) {
+            target.tags = target.tags.filter((t) => t !== tag);
+          } else {
+            target.tags = [...target.tags, tag];
+          }
+          setActivePreset("custom");
+          saveState();
+          drawWheel();
+          renderMenuList();
+        }
+
+        function switchMode(nextMode) {
+          if (isSpinning || nextMode === currentMode || !MODE_CONFIG[nextMode]) return;
+          currentMode = nextMode;
+          expandedTagMenuName = null;
+          showFeedback("");
+          updateModeChrome();
+
+          const menus = getMenus();
+          const winnerName = getLastWinner();
+          const winnerObj = winnerName
+            ? menus.find((m) => m.name === winnerName)
+            : null;
+          if (winnerObj) {
+            renderWinner(winnerObj);
+          } else {
+            setLastWinner(null);
+            renderIdleResult();
+          }
+
+          saveState();
+          drawWheel();
+          renderMenuList();
+        }
+
+        function addMenu(rawName) {
+          if (isSpinning) return;
+          const menus = getMenus();
+          const cleaned = rawName.trim().replace(/\s+/g, " ");
+          if (!cleaned) {
+            showFeedback("추가할 메뉴 이름을 입력해 주세요.");
+            return;
+          }
+          if (menus.length >= MAX_MENUS) {
+            showFeedback(`메뉴는 최대 ${MAX_MENUS}개까지 등록할 수 있어요.`);
+            return;
+          }
+          if (menus.some((m) => m.name === cleaned)) {
+            showFeedback(`'${cleaned}' 메뉴는 이미 룰렛에 들어 있어요.`);
+            return;
+          }
+
+          const tagsToAssign =
+            newMenuSelectedTags.length > 0
+              ? [...newMenuSelectedTags]
+              : getActiveTagFilter() !== "전체"
+              ? [getActiveTagFilter()]
+              : [];
+
+          menus.push({ name: cleaned, tags: tagsToAssign });
+          setActivePreset("custom");
+          menuInput.value = "";
+          newMenuSelectedTags = [];
+          renderNewMenuTagPicker();
+
+          showFeedback(`'${cleaned}' 메뉴가 룰렛에 추가되었어요.`, true);
+          saveState();
+          drawWheel();
+          renderMenuList();
+          menuListEl.scrollTop = menuListEl.scrollHeight;
+        }
+
+        function removeMenuAt(index) {
+          if (isSpinning) return;
+          const menus = getMenus();
+          if (menus.length <= MIN_MENUS) {
+            showFeedback(`룰렛이 돌려면 최소 ${MIN_MENUS}개 이상의 메뉴가 남아야 해요.`);
+            return;
+          }
+          const removed = menus[index];
+          menus.splice(index, 1);
+          setActivePreset("custom");
+          if (expandedTagMenuName === removed.name) {
+            expandedTagMenuName = null;
+          }
+          if (getLastWinner() === removed.name) {
+            setLastWinner(null);
+            renderIdleResult();
+          }
+          showFeedback("");
+          saveState();
+          drawWheel();
+          renderMenuList();
+        }
+
+        function applyPreset(presetKey, feedbackMessage = "") {
+          if (isSpinning) return;
+          const cfg = MODE_CONFIG[currentMode];
+          const preset = cfg.presets[presetKey];
+          if (!preset) return;
+
+          setMenus(cloneItems(preset.items));
+          setActivePreset(presetKey);
+          setActiveTagFilter("전체");
+          setLastWinner(null);
+          expandedTagMenuName = null;
+          showFeedback(feedbackMessage, Boolean(feedbackMessage));
+          renderIdleResult();
+          saveState();
+          drawWheel();
+          renderMenuList();
+        }
+
+        function updateSoundUI() {
+          soundToggle.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+          soundIconOn.style.display = soundEnabled ? "block" : "none";
+          soundIconOff.style.display = soundEnabled ? "none" : "block";
+          soundLabel.textContent = soundEnabled ? "효과음 켜짐" : "효과음 꺼짐";
+        }
+
+        // Event Listeners
+        modeTabLunch.addEventListener("click", () => switchMode("lunch"));
+        modeTabDinner.addEventListener("click", () => switchMode("dinner"));
+
+        spinBtn.addEventListener("click", spinWheel);
+        wheelHubBtn.addEventListener("click", spinWheel);
+        respinBtn.addEventListener("click", spinWheel);
+
+        resetFilterBtn.addEventListener("click", () => {
+          if (isSpinning) return;
+          setActiveTagFilter("전체");
+          saveState();
+          drawWheel();
+          renderMenuList();
+          if (!getLastWinner()) renderIdleResult();
+        });
+
+        excludeLastToggle.addEventListener("click", () => {
+          if (isSpinning) return;
+          excludeLastWinner = !excludeLastWinner;
+          saveState();
+          drawWheel();
+          renderMenuList();
+        });
+
+        excludeBtn.addEventListener("click", () => {
+          const menus = getMenus();
+          const lastWinner = getLastWinner();
+          if (isSpinning || !lastWinner || menus.length <= MIN_MENUS) return;
+          const idx = menus.findIndex((m) => m.name === lastWinner);
+          if (idx !== -1) {
+            menus.splice(idx, 1);
+            setActivePreset("custom");
+            setLastWinner(null);
+            saveState();
+            renderMenuList();
+            drawWheel();
+            if (getWheelMenus().length >= MIN_MENUS) {
+              spinWheel();
+            } else {
+              renderIdleResult();
+            }
+          }
+        });
+
+        addMenuForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          addMenu(menuInput.value);
+        });
+
+        menuInput.addEventListener("input", () => {
+          if (formFeedback.textContent) showFeedback("");
+        });
+
+        soundToggle.addEventListener("click", () => {
+          soundEnabled = !soundEnabled;
+          updateSoundUI();
+          saveState();
+        });
+
+        resetDefaultBtn.addEventListener("click", () => {
+          if (isSpinning) return;
+          const cfg = MODE_CONFIG[currentMode];
+          applyPreset(
+            cfg.defaultPresetKey,
+            `${cfg.label} 기본 메뉴 ${cfg.presets[cfg.defaultPresetKey].items.length}종으로 초기화했어요.`
+          );
+        });
+
+        clearHistoryBtn.addEventListener("click", () => {
+          if (isSpinning) return;
+          const todayKey = getTodayKey();
+          history = history.filter((entry) => entry.dateKey !== todayKey);
+          saveState();
+          renderHistory();
+        });
+
+        window.addEventListener("keydown", (e) => {
+          if (e.code === "Space" && !e.repeat) {
+            const tag = document.activeElement && document.activeElement.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON") return;
+            e.preventDefault();
+            spinWheel();
+          }
+        });
+
+        if (typeof ResizeObserver !== "undefined") {
+          const ro = new ResizeObserver(() => resizeCanvas());
+          ro.observe(wheelStage);
+        } else {
+          window.addEventListener("resize", resizeCanvas);
+        }
+
+        // Initial Bootstrap
+        loadState();
+        updateSoundUI();
+        updateModeChrome();
+        renderNewMenuTagPicker();
+
+        const savedWinnerName = getLastWinner();
+        const savedWinnerObj = savedWinnerName
+          ? getMenus().find((m) => m.name === savedWinnerName)
+          : null;
+        if (savedWinnerObj) {
+          renderWinner(savedWinnerObj);
+        } else {
+          setLastWinner(null);
+          renderIdleResult();
+        }
+
+        renderMenuList();
+        renderHistory();
+        resizeCanvas();
+
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => drawWheel());
+        }
+      })();
+    </script>
+  </body>
+</html>
